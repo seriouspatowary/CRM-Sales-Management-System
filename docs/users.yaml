@@ -1,0 +1,461 @@
+
+tags:
+  - name: Users
+    description: Admin APIs for CRM user management
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567891"
+        name:
+          type: string
+          example: Rahul Sharma
+        email:
+          type: string
+          format: email
+          example: rahul@example.com
+        phone:
+          type: string
+          example: "9876543210"
+        roles:
+          type: array
+          items:
+            type: string
+          example: ["SALES_EXECUTIVE"]
+        managerId:
+          type: string
+          nullable: true
+          example: null
+        manager:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateUserRequest:
+      type: object
+      required:
+        - name
+        - email
+        - phone
+        - password
+        - role
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Rahul Sharma
+        email:
+          type: string
+          format: email
+          example: rahul@example.com
+        phone:
+          type: string
+          example: "9876543210"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          writeOnly: true
+          example: "Rahul@12345"
+        role:
+          type: string
+          enum:
+            - ADMIN
+            - SALES_MANAGER
+            - SALES_EXECUTIVE
+          example: SALES_EXECUTIVE
+        managerId:
+          type: string
+          nullable: true
+          example: null
+        isActive:
+          type: boolean
+          default: true
+
+    UpdateUserRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          example: Rahul Kumar Sharma
+        email:
+          type: string
+          format: email
+          example: rahul.kumar@example.com
+        phone:
+          type: string
+          example: "9876543211"
+        managerId:
+          type: string
+          nullable: true
+          example: null
+
+    UpdateUserStatusRequest:
+      type: object
+      required:
+        - isActive
+      properties:
+        isActive:
+          type: boolean
+          example: false
+
+    UserResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: User fetched successfully
+        data:
+          $ref: "#/components/schemas/User"
+
+    UserListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Users fetched successfully
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 25
+            totalPages:
+              type: integer
+              example: 3
+
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: MongoDB user ObjectId
+      schema:
+        type: string
+        pattern: "^[a-fA-F0-9]{24}$"
+      example: "675012345678901234567891"
+
+  responses:
+    UserUnauthorized:
+      description: Authentication required or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    UserForbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    UserNotFound:
+      description: User not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    UserConflict:
+      description: Duplicate email or associated records exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    UserValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationErrorResponse"
+
+    UserBadRequest:
+      description: Invalid role or manager assignment
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+paths:
+  /users:
+    post:
+      tags:
+        - Users
+      summary: Create a new user
+      description: Requires users:create and roles:manage permissions.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/UserBadRequest"
+        "401":
+          $ref: "#/components/responses/UserUnauthorized"
+        "403":
+          $ref: "#/components/responses/UserForbidden"
+        "409":
+          $ref: "#/components/responses/UserConflict"
+        "422":
+          $ref: "#/components/responses/UserValidationError"
+
+    get:
+      tags:
+        - Users
+      summary: Get all users
+      description: Retrieve users with search, filtering, sorting and pagination. Requires users:read permission.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+        - name: search
+          in: query
+          description: Search by name, email or phone
+          schema:
+            type: string
+
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum:
+              - ADMIN
+              - SALES_MANAGER
+              - SALES_EXECUTIVE
+
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+
+        - name: managerId
+          in: query
+          description: Filter users by reporting manager
+          schema:
+            type: string
+
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - name
+              - email
+              - createdAt
+              - updatedAt
+            default: createdAt
+
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+
+      responses:
+        "200":
+          description: Users fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+        "400":
+          $ref: "#/components/responses/UserBadRequest"
+        "401":
+          $ref: "#/components/responses/UserUnauthorized"
+        "403":
+          $ref: "#/components/responses/UserForbidden"
+        "422":
+          $ref: "#/components/responses/UserValidationError"
+
+  /users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Get user by ID
+      description: Requires users:read permission.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: User fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/UserUnauthorized"
+        "403":
+          $ref: "#/components/responses/UserForbidden"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "422":
+          $ref: "#/components/responses/UserValidationError"
+
+    patch:
+      tags:
+        - Users
+      summary: Update user information
+      description: Requires users:update permission.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/UserBadRequest"
+        "401":
+          $ref: "#/components/responses/UserUnauthorized"
+        "403":
+          $ref: "#/components/responses/UserForbidden"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "409":
+          $ref: "#/components/responses/UserConflict"
+        "422":
+          $ref: "#/components/responses/UserValidationError"
+
+    delete:
+      tags:
+        - Users
+      summary: Delete user
+      description: Permanently deletes a user without dependent records. Requires users:delete permission.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: User deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: User deleted successfully
+        "401":
+          $ref: "#/components/responses/UserUnauthorized"
+        "403":
+          $ref: "#/components/responses/UserForbidden"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "409":
+          $ref: "#/components/responses/UserConflict"
+        "422":
+          $ref: "#/components/responses/UserValidationError"
+
+  /users/{id}/status:
+    patch:
+      tags:
+        - Users
+      summary: Activate or deactivate user
+      description: Deactivating a user revokes existing refresh tokens. Requires users:update permission.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserStatusRequest"
+      responses:
+        "200":
+          description: User status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/UserUnauthorized"
+        "403":
+          $ref: "#/components/responses/UserForbidden"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "422":
+          $ref: "#/components/responses/UserValidationError"

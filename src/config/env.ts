@@ -36,6 +36,14 @@ const envSchema = z.object({
     .default(7),
 
   CLIENT_ORIGIN: z.string().url(),
+
+  ADMIN_NAME: z.string().trim().min(2).optional(),
+
+  ADMIN_EMAIL: z.string().email().optional(),
+
+  ADMIN_PHONE: z.string().min(10).optional(),
+
+  ADMIN_PASSWORD: z.string().min(8).optional(),
 }).refine(
   (data) => data.DB_MIN_POOL_SIZE <= data.DB_MAX_POOL_SIZE,
   {

@@ -31,6 +31,10 @@ const userSchema = new Schema<IUser>(
       type: String,
       required: true,
       trim: true,
+      match: [
+        /^[0-9]{10}$/,
+        "Phone number must contain exactly 10 digits",
+      ],
     },
 
     password: {

@@ -1,0 +1,636 @@
+tags:
+  - name: Leads
+    description: Lead management and assignment
+
+paths:
+  /leads:
+    post:
+      tags:
+        - Leads
+      summary: Create lead
+      description: Create a new lead with NEW status.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLeadRequest"
+      responses:
+        "201":
+          description: Lead created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadResponse"
+        "400":
+          $ref: "#/components/responses/LeadBadRequest"
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+    get:
+      tags:
+        - Leads
+      summary: Get leads
+      description: >
+        Retrieve leads based on the authenticated user's resource
+        access scope. Supports search, multiple filters, sorting,
+        pagination and date-range filtering.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          description: Search by name, email, phone or company
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeadStatus"
+
+        - name: source
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeadSource"
+
+        - name: priority
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeadPriority"
+
+        - name: assignedTo
+          in: query
+          description: Filter by assigned sales executive ID
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+
+        - name: fromDate
+          in: query
+          description: Created date from, inclusive (UTC)
+          schema:
+            type: string
+            format: date
+          example: "2026-12-01"
+
+        - name: toDate
+          in: query
+          description: Created date through, inclusive (UTC)
+          schema:
+            type: string
+            format: date
+          example: "2026-12-31"
+
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - name
+              - createdAt
+              - updatedAt
+            default: createdAt
+
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+      responses:
+        "200":
+          description: Leads fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadListResponse"
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+  /leads/{id}:
+    parameters:
+      - $ref: "#/components/parameters/LeadId"
+
+    get:
+      tags:
+        - Leads
+      summary: Get lead by ID
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lead fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadResponse"
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "404":
+          $ref: "#/components/responses/LeadNotFound"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+    patch:
+      tags:
+        - Leads
+      summary: Update lead
+      description: >
+        Update general lead information. Status and assignment
+        must be updated through their respective endpoints.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLeadRequest"
+      responses:
+        "200":
+          description: Lead updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadResponse"
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "404":
+          $ref: "#/components/responses/LeadNotFound"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+    delete:
+      tags:
+        - Leads
+      summary: Delete lead
+      description: >
+        Delete a lead without associated customer, deal or
+        activity records. Converted leads cannot be deleted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lead deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Lead deleted successfully
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "404":
+          $ref: "#/components/responses/LeadNotFound"
+        "409":
+          $ref: "#/components/responses/LeadConflict"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+  /leads/{id}/status:
+    patch:
+      tags:
+        - Leads
+      summary: Update lead status
+      description: >
+        Update the status of a lead. Conversion must be performed
+        through the lead conversion API. Converted leads cannot
+        change to another status.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LeadId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLeadStatusRequest"
+      responses:
+        "200":
+          description: Lead status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadResponse"
+        "400":
+          $ref: "#/components/responses/LeadBadRequest"
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "404":
+          $ref: "#/components/responses/LeadNotFound"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+  /leads/{id}/assign:
+    patch:
+      tags:
+        - Leads
+      summary: Assign or reassign lead
+      description: >
+        Assign a lead to an active sales executive.
+        Sales managers can assign leads within their team.
+        Converted leads cannot be reassigned.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LeadId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignLeadRequest"
+      responses:
+        "200":
+          description: Lead assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadResponse"
+        "400":
+          $ref: "#/components/responses/LeadBadRequest"
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+        "404":
+          $ref: "#/components/responses/LeadNotFound"
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+components:
+  parameters:
+    LeadId:
+      name: id
+      in: path
+      required: true
+      description: Lead ID
+      schema:
+        type: string
+        pattern: "^[a-fA-F0-9]{24}$"
+      example: "675012345678901234567891"
+
+  schemas:
+    LeadSource:
+      type: string
+      enum:
+        - WEBSITE
+        - REFERRAL
+        - SOCIAL_MEDIA
+        - EMAIL
+        - PHONE
+        - OTHER
+
+    LeadStatus:
+      type: string
+      enum:
+        - NEW
+        - CONTACTED
+        - QUALIFIED
+        - UNQUALIFIED
+        - CONVERTED
+        - LOST
+
+    LeadPriority:
+      type: string
+      enum:
+        - LOW
+        - MEDIUM
+        - HIGH
+
+    LeadUser:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567892"
+        name:
+          type: string
+          example: Rahul Sharma
+        email:
+          type: string
+          format: email
+          example: rahul@example.com
+
+    Lead:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567891"
+
+        name:
+          type: string
+          example: Amit Das
+
+        email:
+          type: string
+          format: email
+          example: amit@example.com
+
+        phone:
+          type: string
+          pattern: '^[0-9]{10}$'
+          minLength: 10
+          maxLength: 10
+          example: "9876543210"
+
+        company:
+          type: string
+          example: ABC Technologies
+
+        source:
+          $ref: "#/components/schemas/LeadSource"
+
+        status:
+          $ref: "#/components/schemas/LeadStatus"
+
+        priority:
+          $ref: "#/components/schemas/LeadPriority"
+
+        assignedTo:
+          type: string
+          nullable: true
+          example: "675012345678901234567892"
+
+        assignedUser:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+
+        description:
+          type: string
+          example: Interested in enterprise CRM software
+
+        createdBy:
+          type: string
+          example: "675012345678901234567893"
+
+        createdByUser:
+          $ref: "#/components/schemas/LeadUser"
+
+        convertedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+
+        createdAt:
+          type: string
+          format: date-time
+
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateLeadRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - phone
+        - source
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Amit Das
+
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: amit@example.com
+
+        phone:
+          type: string
+          pattern: '^\+?[0-9]{10,15}$'
+          example: "9876543210"
+
+        company:
+          type: string
+          maxLength: 150
+          example: ABC Technologies
+
+        source:
+          $ref: "#/components/schemas/LeadSource"
+
+        priority:
+          type: string
+          enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+          default: MEDIUM
+
+        assignedTo:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+          description: Optional sales executive ID
+
+        description:
+          type: string
+          maxLength: 2000
+          example: Interested in enterprise CRM software
+
+    UpdateLeadRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Amit Das
+
+        email:
+          type: string
+          format: email
+          maxLength: 254
+
+        phone:
+          type: string
+          pattern: '^\+?[0-9]{10,15}$'
+
+        company:
+          type: string
+          maxLength: 150
+
+        source:
+          $ref: "#/components/schemas/LeadSource"
+
+        priority:
+          $ref: "#/components/schemas/LeadPriority"
+
+        description:
+          type: string
+          maxLength: 2000
+
+    UpdateLeadStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - NEW
+            - CONTACTED
+            - QUALIFIED
+            - UNQUALIFIED
+            - LOST
+          example: QUALIFIED
+
+    AssignLeadRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - assignedTo
+      properties:
+        assignedTo:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+          example: "675012345678901234567892"
+
+    LeadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Lead fetched successfully
+        data:
+          $ref: "#/components/schemas/Lead"
+
+    LeadListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Leads fetched successfully
+
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 25
+            totalPages:
+              type: integer
+              example: 3
+
+  responses:
+    LeadBadRequest:
+      description: Invalid lead operation or assignee
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    LeadUnauthorized:
+      description: Authentication required or session expired
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    LeadForbidden:
+      description: Insufficient permission or resource access
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    LeadNotFound:
+      description: Lead not found or outside accessible scope
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    LeadConflict:
+      description: Lead cannot be deleted due to associated records
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    LeadValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationErrorResponse"

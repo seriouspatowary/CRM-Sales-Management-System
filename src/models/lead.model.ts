@@ -40,8 +40,11 @@ const leadSchema = new Schema<ILead>(
       type: String,
       required: true,
       trim: true,
+      match: [
+        /^[0-9]{10}$/,
+        "Phone number must contain exactly 10 digits",
+      ],
     },
-
     company: {
       type: String,
       trim: true,

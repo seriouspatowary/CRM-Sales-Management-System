@@ -6,10 +6,13 @@ import swaggerUi from "swagger-ui-express";
 
 import { env } from "./config/env.js";
 import { swaggerSpec } from "./config/swagger.js";
-import { apiLimiter } from "./middleware/rateLimiter.js";
-import { errorHandler } from "./middleware/errorHandler.js";
-import { ApiError } from "./utils/ApiError.js";
+import { AppError } from "./utils/app-error.js";
 import routes from "./routes/index.js";
+import { notFoundHandler } from "./middlewares/not-found.middleware.js";
+import { errorHandler } from "./middlewares/error.middleware.js";
+import authRoutes from "./routes/auth.routes.js";
+import userRoutes from "./routes/user.route.js";
+import leadRoutes from "./routes/lead.route.js";
 
 const app = express();
 
@@ -31,12 +34,15 @@ app.use(
   swaggerUi.setup(swaggerSpec)
 );
 
-app.use("/api", apiLimiter, routes);
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/leads", leadRoutes);
 
 app.use((req, res, next) => {
-  next(new ApiError(404, "Route not found"));
+  next(new AppError("Route not found",404));
 });
 
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
