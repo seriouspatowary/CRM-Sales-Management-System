@@ -17,8 +17,11 @@ import dealRoutes from "./routes/deal.routes.js";
 import activityRoutes from "./routes/activity.routes.js"; 
 import timelineRoutes from "./routes/timeline.routes.js";
 import reportRoutes from "./routes/report.routes.js";
+import { apiLimiter } from "./middlewares/rate-limit.middleware.js";
 
 const app = express();
+
+app.set("trust proxy", 1);
 
 app.use(helmet());
 
@@ -40,6 +43,8 @@ app.use(
 app.get("/",(req,res)=>{
   res.send("Welcome to CRM API");
 })
+
+app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/leads", leadRoutes);

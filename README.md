@@ -931,12 +931,12 @@ These include assignment eligibility, resource ownership, lead conversion eligib
 The backend does not rely on frontend validation.
 
 ---
-
 ## 13. Security
 
 The application implements the following security practices:
 
-- bcrypt password hashing.
+- Secure password hashing using bcrypt, a salted, adaptive slow-hashing
+  algorithm designed to resist brute-force and dictionary attacks.
 - JWT access token verification.
 - Secure opaque refresh tokens.
 - Refresh token hashing.
@@ -945,15 +945,37 @@ The application implements the following security practices:
 - Session revocation.
 - HTTP-only refresh token cookies.
 - Secure cookies in production.
+- SameSite cookie protection against CSRF.
 - Database-backed RBAC.
 - Operation-level authorization.
 - Resource-level authorization.
 - Active user verification.
-- Backend request validation.
-- CORS configuration.
-- Helmet security headers.
+- Backend request validation using Zod.
+- Protection against NoSQL injection through input validation.
+- Protection against mass assignment through strict validation schemas.
+- Restricted CORS configuration.
+- HTTP security headers using Helmet.
+- Global API rate limiting.
+- Authentication-specific rate limiting for login and refresh endpoints.
+- Request payload size limiting (1 MB).
 - Centralized error handling.
+- Sensitive information protection in API responses and error logs.
 - Environment-based secret management.
+- Dependency vulnerability scanning and remediation using npm audit.
+- For real-world production environments, Vulnerability Assessment and
+  Penetration Testing (VAPT) using Burp Suite is recommended to identify
+  and remediate security vulnerabilities in accordance with OWASP Top 10
+  guidelines. Formal VAPT has not been conducted as part of this assignment.
+
+### Deployment and Infrastructure Security
+
+- Application deployed on a Virtual Private Server (VPS).
+- Nginx configured as a reverse proxy for the Express application.
+- SSL/TLS encryption for secure HTTPS communication.
+- Trusted proxy configuration for accurate client IP identification
+  and IP-based rate limiting.
+- Secure production environment configuration.
+- Process management using PM2.
 
 Authorization is enforced at the backend and database query level rather than relying on client-side restrictions.
 

@@ -92,6 +92,20 @@ export function errorHandler(
     return;
   }
 
+  // Request payload too large
+  if (
+    error instanceof Error &&
+    "type" in error &&
+    error.type === "entity.too.large"
+  ) {
+    res.status(413).json({
+      success: false,
+      message: "Request payload exceeds the maximum allowed size of 1 MB.",
+    });
+    return;
+  }
+    
+
   // Unexpected errors
   console.error("Unhandled application error", {
     method: req.method,
