@@ -29,7 +29,12 @@ export async function login(
   );
 
   sendResponse(res, 200, "Login successful", {
-    user: result.user,
+    user: {
+      id: result.user.id,
+      name: result.user.name,
+      email: result.user.email,
+      roles: result.user.roles,
+    },
     accessToken: result.accessToken,
   });
 }
