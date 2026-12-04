@@ -19,3 +19,9 @@ export enum ActivityEntityType {
   DEAL = "DEAL",
   USER = "USER",
 }
+
+export enum ActivityDisplayStatus {
+  PENDING = "PENDING",
+  COMPLETED = "COMPLETED",
+  OVERDUE = "OVERDUE",
+}

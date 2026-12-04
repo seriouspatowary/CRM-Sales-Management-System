@@ -1,0 +1,595 @@
+tags:
+  - name: Customers
+    description: Customer management APIs
+
+paths:
+  /customers:
+    post:
+      tags:
+        - Customers
+      summary: Create customer
+      description: >
+        Admin can create customers for any active sales executive.
+        Managers can create customers within their team.
+        Sales executives can create customers assigned to themselves.
+      security:
+        - bearerAuth: []
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustomerRequest'
+
+      responses:
+        '201':
+          description: Customer created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerCreateResponse'
+
+        '400':
+          $ref: '#/components/responses/CustomerBadRequest'
+
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+
+        '422':
+          $ref: '#/components/responses/CustomerValidationError'
+
+        '500':
+          $ref: '#/components/responses/CustomerServerError'
+
+    get:
+      tags:
+        - Customers
+      summary: Get customers
+      description: >
+        Returns customers according to the authenticated user's
+        resource scope, with search, filtering, sorting and pagination.
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+        - name: search
+          in: query
+          description: Search by name, email, phone or company
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/CustomerStatus'
+
+        - name: assignedTo
+          in: query
+          description: Filter by assigned sales executive
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+
+        - name: leadId
+          in: query
+          description: Filter by original lead
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+
+        - name: fromDate
+          in: query
+          description: Creation date range start, inclusive (UTC)
+          schema:
+            type: string
+            format: date
+
+        - name: toDate
+          in: query
+          description: Creation date range end, inclusive (UTC)
+          schema:
+            type: string
+            format: date
+
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - name
+              - createdAt
+              - updatedAt
+            default: createdAt
+
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+
+      responses:
+        '200':
+          description: Customers fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerListResponse'
+
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+
+        '422':
+          $ref: '#/components/responses/CustomerValidationError'
+
+        '500':
+          $ref: '#/components/responses/CustomerServerError'
+
+  /customers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+
+    get:
+      tags:
+        - Customers
+      summary: Get customer by ID
+      description: >
+        Returns customer details, original lead information and
+        associated deals, subject to resource-level authorization.
+      security:
+        - bearerAuth: []
+
+      responses:
+        '200':
+          description: Customer fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDetailsResponse'
+
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+
+        '404':
+          $ref: '#/components/responses/CustomerNotFound'
+
+        '422':
+          $ref: '#/components/responses/CustomerValidationError'
+
+        '500':
+          $ref: '#/components/responses/CustomerServerError'
+
+    patch:
+      tags:
+        - Customers
+      summary: Update customer
+      description: >
+        Updates customer information within the user's permitted scope.
+        Original lead reference, assigned executive and creator
+        cannot be modified through this endpoint.
+      security:
+        - bearerAuth: []
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCustomerRequest'
+
+      responses:
+        '200':
+          description: Customer updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerUpdateResponse'
+
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+
+        '404':
+          $ref: '#/components/responses/CustomerNotFound'
+
+        '422':
+          $ref: '#/components/responses/CustomerValidationError'
+
+        '500':
+          $ref: '#/components/responses/CustomerServerError'
+
+    delete:
+      tags:
+        - Customers
+      summary: Delete customer
+      description: >
+        Restricted to users with customer deletion permission.
+        Customers created through lead conversion or associated
+        with deals or activities cannot be deleted.
+      security:
+        - bearerAuth: []
+
+      responses:
+        '200':
+          description: Customer deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Customer deleted successfully
+
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+
+        '404':
+          $ref: '#/components/responses/CustomerNotFound'
+
+        '409':
+          $ref: '#/components/responses/CustomerConflict'
+
+        '422':
+          $ref: '#/components/responses/CustomerValidationError'
+
+        '500':
+          $ref: '#/components/responses/CustomerServerError'
+
+components:
+  parameters:
+    CustomerId:
+      name: id
+      in: path
+      required: true
+      description: Customer MongoDB ObjectId
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+        example: "675012345678901234567892"
+
+  schemas:
+    CustomerStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - INACTIVE
+      example: ACTIVE
+
+    CreateCustomerRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - phone
+
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Rahul Sharma
+
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: rahul@example.com
+
+        phone:
+          type: string
+          pattern: '^\+?[0-9]{10,15}$'
+          example: "9876543210"
+
+        company:
+          type: string
+          maxLength: 150
+          example: ABC Technologies
+
+        address:
+          type: string
+          maxLength: 500
+          example: Guwahati, Assam
+
+        assignedTo:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: >
+            Required for ALL and TEAM scopes.
+            Optional for OWN scope, where the customer is
+            automatically assigned to the authenticated user.
+          example: "675012345678901234567890"
+
+    UpdateCustomerRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Rahul Sharma
+
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: rahul@example.com
+
+        phone:
+          type: string
+          pattern: '^\+?[0-9]{10,15}$'
+          example: "9876543210"
+
+        company:
+          type: string
+          maxLength: 150
+          example: XYZ Technologies
+
+        address:
+          type: string
+          maxLength: 500
+          example: Guwahati, Assam
+
+        status:
+          $ref: '#/components/schemas/CustomerStatus'
+
+    CustomerUser:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567890"
+
+        name:
+          type: string
+          example: Sales Executive
+
+        email:
+          type: string
+          format: email
+          example: executive@example.com
+
+    CustomerLead:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567891"
+
+        name:
+          type: string
+          example: Rahul Sharma
+
+        status:
+          $ref: '#/components/schemas/LeadStatus'
+
+    CustomerDeal:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567893"
+
+        name:
+          type: string
+          example: Enterprise CRM Subscription
+
+        value:
+          type: string
+          description: Monetary value stored as Decimal128
+          example: "150000.00"
+
+        stage:
+          type: string
+          enum:
+            - QUALIFICATION
+            - DISCOVERY
+            - PROPOSAL
+            - NEGOTIATION
+            - WON
+            - LOST
+          example: QUALIFICATION
+
+        probability:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 30
+
+        expectedClosingDate:
+          type: string
+          format: date-time
+          example: "2027-01-31T00:00:00.000Z"
+
+    Customer:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567892"
+
+        name:
+          type: string
+          example: Rahul Sharma
+
+        email:
+          type: string
+          format: email
+          example: rahul@example.com
+
+        phone:
+          type: string
+          example: "9876543210"
+
+        company:
+          type: string
+          example: ABC Technologies
+
+        address:
+          type: string
+          example: Guwahati, Assam
+
+        status:
+          $ref: '#/components/schemas/CustomerStatus'
+
+        leadId:
+          type: string
+          nullable: true
+          description: Null for directly created customers
+          example: "675012345678901234567891"
+
+        assignedTo:
+          type: string
+          example: "675012345678901234567890"
+
+        assignedUser:
+          $ref: '#/components/schemas/CustomerUser'
+
+        createdBy:
+          type: string
+          example: "675012345678901234567894"
+
+        createdByUser:
+          $ref: '#/components/schemas/CustomerUser'
+
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-04T05:00:00.000Z"
+
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-04T05:00:00.000Z"
+
+    CustomerDetails:
+      allOf:
+        - $ref: '#/components/schemas/Customer'
+        - type: object
+          properties:
+            originalLead:
+              $ref: '#/components/schemas/CustomerLead'
+
+            deals:
+              type: array
+              items:
+                $ref: '#/components/schemas/CustomerDeal'
+
+    CustomerCreateResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Customer created successfully
+
+        data:
+          $ref: '#/components/schemas/Customer'
+
+    CustomerUpdateResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Customer updated successfully
+
+        data:
+          $ref: '#/components/schemas/Customer'
+
+    CustomerDetailsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Customer fetched successfully
+
+        data:
+          $ref: '#/components/schemas/CustomerDetails'
+
+    CustomerListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Customers fetched successfully
+
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
+
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+
+            limit:
+              type: integer
+              example: 10
+
+            total:
+              type: integer
+              example: 25
+
+            totalPages:
+              type: integer
+              example: 3

@@ -303,6 +303,68 @@ paths:
         "422":
           $ref: "#/components/responses/LeadValidationError"
 
+  /leads/{id}/convert:
+    post:
+      tags:
+        - Leads
+      summary: Convert qualified lead
+      description: >
+        Convert a qualified lead into a customer and an initial
+        sales deal using a MongoDB transaction.
+        A lead can only be converted once.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LeadId"
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConvertLeadRequest"
+
+      responses:
+        "201":
+          description: Lead converted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadConversionResponse"
+
+        "400":
+          description: Lead is not eligible for conversion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "401":
+          $ref: "#/components/responses/LeadUnauthorized"
+
+        "403":
+          $ref: "#/components/responses/LeadForbidden"
+
+        "404":
+          $ref: "#/components/responses/LeadNotFound"
+
+        "409":
+          description: Lead already converted or customer already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "422":
+          $ref: "#/components/responses/LeadValidationError"
+
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   parameters:
     LeadId:
@@ -591,7 +653,86 @@ components:
             totalPages:
               type: integer
               example: 3
+    ConvertLeadRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - dealName
+        - dealValue
+        - expectedClosingDate
 
+      properties:
+        address:
+          type: string
+          maxLength: 500
+          example: Guwahati, Assam
+
+        dealName:
+          type: string
+          minLength: 2
+          maxLength: 150
+          example: Enterprise CRM Subscription
+
+        dealValue:
+          type: string
+          pattern: '^\d{1,12}(\.\d{1,2})?$'
+          description: Positive monetary value represented as a decimal string
+          example: "150000.00"
+
+        probability:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 10
+          example: 30
+
+        expectedClosingDate:
+          type: string
+          format: date
+          description: Expected closing date cannot be in the past
+          example: "2027-01-31"
+
+        description:
+          type: string
+          maxLength: 2000
+          example: Annual enterprise subscription
+
+    LeadConversionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Lead converted successfully
+
+        data:
+          type: object
+          properties:
+            leadId:
+              type: string
+              example: "675012345678901234567891"
+
+            customerId:
+              type: string
+              example: "675012345678901234567892"
+
+            dealId:
+              type: string
+              example: "675012345678901234567893"
+
+            status:
+              type: string
+              enum:
+                - CONVERTED
+              example: CONVERTED
+
+            convertedAt:
+              type: string
+              format: date-time
+              example: "2026-12-04T05:00:00.000Z"
   responses:
     LeadBadRequest:
       description: Invalid lead operation or assignee
@@ -634,3 +775,4 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ValidationErrorResponse"
+    

@@ -1,0 +1,570 @@
+tags:
+  - name: Activities
+    description: CRM activity and follow-up management
+
+paths:
+  /activities:
+    post:
+      tags: [Activities]
+      summary: Create activity
+      description: >
+        Admin can assign activities to active users.
+        Sales executives can create their own activities.
+        Notes are automatically marked as completed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateActivityRequest"
+      responses:
+        "201":
+          description: Activity created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivitySuccessResponse"
+        "400":
+          $ref: "#/components/responses/ActivityBadRequest"
+        "401":
+          $ref: "#/components/responses/ActivityUnauthorized"
+        "403":
+          $ref: "#/components/responses/ActivityForbidden"
+        "404":
+          $ref: "#/components/responses/ActivityNotFound"
+        "422":
+          $ref: "#/components/responses/ActivityValidationError"
+        "500":
+          $ref: "#/components/responses/ActivityInternalError"
+
+    get:
+      tags: [Activities]
+      summary: Get activities
+      description: >
+        Admin can view all activities, managers can view
+        team activities, and executives can view their own.
+        Overdue status is calculated dynamically.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+        - name: search
+          in: query
+          description: Search by title or description
+          schema:
+            type: string
+
+        - name: type
+          in: query
+          schema:
+            $ref: "#/components/schemas/ActivityType"
+
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ActivityStatus"
+
+        - name: assignedTo
+          in: query
+          schema:
+            type: string
+
+        - name: relatedEntityType
+          in: query
+          schema:
+            $ref: "#/components/schemas/ActivityEntityType"
+
+        - name: relatedEntityId
+          in: query
+          description: Requires relatedEntityType
+          schema:
+            type: string
+
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+
+        - name: dueFromDate
+          in: query
+          schema:
+            type: string
+            format: date
+
+        - name: dueToDate
+          in: query
+          schema:
+            type: string
+            format: date
+
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - title
+              - dueDate
+              - createdAt
+              - updatedAt
+              - completedAt
+            default: createdAt
+
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+
+      responses:
+        "200":
+          description: Activities fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityListResponse"
+        "401":
+          $ref: "#/components/responses/ActivityUnauthorized"
+        "403":
+          $ref: "#/components/responses/ActivityForbidden"
+        "422":
+          $ref: "#/components/responses/ActivityValidationError"
+        "500":
+          $ref: "#/components/responses/ActivityInternalError"
+
+  /activities/{id}:
+    get:
+      tags: [Activities]
+      summary: Get activity by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      responses:
+        "200":
+          description: Activity fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDetailsSuccessResponse"
+        "401":
+          $ref: "#/components/responses/ActivityUnauthorized"
+        "403":
+          $ref: "#/components/responses/ActivityForbidden"
+        "404":
+          $ref: "#/components/responses/ActivityNotFound"
+        "422":
+          $ref: "#/components/responses/ActivityValidationError"
+        "500":
+          $ref: "#/components/responses/ActivityInternalError"
+
+    patch:
+      tags: [Activities]
+      summary: Update activity
+      description: Completed activities cannot be modified.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateActivityRequest"
+      responses:
+        "200":
+          description: Activity updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivitySuccessResponse"
+        "400":
+          $ref: "#/components/responses/ActivityBadRequest"
+        "401":
+          $ref: "#/components/responses/ActivityUnauthorized"
+        "403":
+          $ref: "#/components/responses/ActivityForbidden"
+        "404":
+          $ref: "#/components/responses/ActivityNotFound"
+        "409":
+          $ref: "#/components/responses/ActivityConflict"
+        "422":
+          $ref: "#/components/responses/ActivityValidationError"
+        "500":
+          $ref: "#/components/responses/ActivityInternalError"
+
+    delete:
+      tags: [Activities]
+      summary: Delete activity
+      description: >
+        Admin only under the default permission mapping.
+        Activity timeline history is preserved.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      responses:
+        "200":
+          description: Activity deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Activity deleted successfully
+        "401":
+          $ref: "#/components/responses/ActivityUnauthorized"
+        "403":
+          $ref: "#/components/responses/ActivityForbidden"
+        "404":
+          $ref: "#/components/responses/ActivityNotFound"
+        "422":
+          $ref: "#/components/responses/ActivityValidationError"
+        "500":
+          $ref: "#/components/responses/ActivityInternalError"
+
+  /activities/{id}/complete:
+    patch:
+      tags: [Activities]
+      summary: Mark activity as completed
+      description: >
+        Completes a pending or overdue activity.
+        Repeated requests do not create duplicate timeline records.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      responses:
+        "200":
+          description: Activity completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivitySuccessResponse"
+        "401":
+          $ref: "#/components/responses/ActivityUnauthorized"
+        "403":
+          $ref: "#/components/responses/ActivityForbidden"
+        "404":
+          $ref: "#/components/responses/ActivityNotFound"
+        "422":
+          $ref: "#/components/responses/ActivityValidationError"
+        "500":
+          $ref: "#/components/responses/ActivityInternalError"
+
+components:
+  parameters:
+    ActivityId:
+      name: id
+      in: path
+      required: true
+      description: Activity ObjectId
+      schema:
+        type: string
+        pattern: "^[a-fA-F0-9]{24}$"
+
+  schemas:
+    ActivityType:
+      type: string
+      enum:
+        - CALL
+        - EMAIL
+        - MEETING
+        - DEMO
+        - FOLLOW_UP
+        - REMINDER
+        - NOTE
+
+    ActivityStatus:
+      type: string
+      enum:
+        - PENDING
+        - COMPLETED
+        - OVERDUE
+
+    ActivityEntityType:
+      type: string
+      enum:
+        - LEAD
+        - CUSTOMER
+        - DEAL
+        - USER
+
+    ActivityUser:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+
+    ActivityRelatedEntity:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/ActivityEntityType"
+
+    CreateActivityRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - relatedEntityType
+        - relatedEntityId
+      properties:
+        type:
+          $ref: "#/components/schemas/ActivityType"
+
+        title:
+          type: string
+          minLength: 2
+          maxLength: 150
+          example: Follow up on CRM proposal
+
+        description:
+          type: string
+          maxLength: 2000
+          example: Discuss pricing and implementation timeline.
+
+        assignedTo:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+          description: Required for admin. Optional for executive.
+
+        relatedEntityType:
+          $ref: "#/components/schemas/ActivityEntityType"
+
+        relatedEntityId:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+
+        dueDate:
+          type: string
+          format: date-time
+          description: >
+            Future date required for scheduled activities.
+            Omit for notes.
+          example: "2027-01-15T10:00:00+05:30"
+
+    UpdateActivityRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 150
+
+        description:
+          type: string
+          maxLength: 2000
+
+        dueDate:
+          type: string
+          format: date-time
+          example: "2027-01-20T10:00:00+05:30"
+
+    ActivityResponse:
+      type: object
+      properties:
+        id:
+          type: string
+
+        type:
+          $ref: "#/components/schemas/ActivityType"
+
+        title:
+          type: string
+
+        description:
+          type: string
+
+        assignedTo:
+          type: string
+
+        assignedUser:
+          $ref: "#/components/schemas/ActivityUser"
+
+        relatedEntityType:
+          $ref: "#/components/schemas/ActivityEntityType"
+
+        relatedEntityId:
+          type: string
+
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+
+        status:
+          $ref: "#/components/schemas/ActivityStatus"
+
+        createdBy:
+          type: string
+
+        createdByUser:
+          $ref: "#/components/schemas/ActivityUser"
+
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+        createdAt:
+          type: string
+          format: date-time
+
+        updatedAt:
+          type: string
+          format: date-time
+
+    ActivityDetailsResponse:
+      allOf:
+        - $ref: "#/components/schemas/ActivityResponse"
+        - type: object
+          properties:
+            relatedEntity:
+              $ref: "#/components/schemas/ActivityRelatedEntity"
+
+    ActivitySuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/ActivityResponse"
+
+    ActivityDetailsSuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/ActivityDetailsResponse"
+
+    ActivityListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Activities fetched successfully
+
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityResponse"
+
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 25
+            totalPages:
+              type: integer
+              example: 3
+
+  responses:
+    ActivityBadRequest:
+      description: Invalid activity data or business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ActivityUnauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ActivityForbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ActivityNotFound:
+      description: Activity or related entity not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ActivityConflict:
+      description: Completed activity cannot be modified
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ActivityValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationErrorResponse"
+
+    ActivityInternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

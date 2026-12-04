@@ -1,0 +1,250 @@
+tags:
+  - name: Timeline
+    description: CRM timeline and audit history
+
+paths:
+  /timeline/{entityType}/{entityId}:
+    get:
+      tags: [Timeline]
+      summary: Get entity timeline
+      description: >
+        Retrieve audit history for a lead, customer or deal.
+        Admin can access all entities, managers can access
+        team entities, and executives can access their own
+        assigned entities under the default permission mapping.
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - name: entityType
+          in: path
+          required: true
+          description: Type of CRM entity
+          schema:
+            type: string
+            enum:
+              - LEAD
+              - CUSTOMER
+              - DEAL
+          example: LEAD
+
+        - name: entityId
+          in: path
+          required: true
+          description: ObjectId of the lead, customer or deal
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+
+        - name: action
+          in: query
+          description: Filter timeline by action
+          schema:
+            $ref: "#/components/schemas/TimelineAction"
+
+        - name: fromDate
+          in: query
+          description: Start date, inclusive (UTC)
+          schema:
+            type: string
+            format: date
+          example: "2026-12-01"
+
+        - name: toDate
+          in: query
+          description: End date, inclusive (UTC)
+          schema:
+            type: string
+            format: date
+          example: "2026-12-31"
+
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+      responses:
+        "200":
+          description: Timeline fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimelineListResponse"
+
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "404":
+          description: Entity not found or outside permitted scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "422":
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    TimelineAction:
+      type: string
+      enum:
+        - LEAD_CREATED
+        - LEAD_UPDATED
+        - LEAD_ASSIGNED
+        - LEAD_REASSIGNED
+        - LEAD_STATUS_CHANGED
+        - LEAD_PRIORITY_CHANGED
+        - LEAD_CONVERTED
+        - CUSTOMER_CREATED
+        - CUSTOMER_UPDATED
+        - DEAL_CREATED
+        - DEAL_UPDATED
+        - DEAL_ASSIGNED
+        - DEAL_REASSIGNED
+        - DEAL_STAGE_CHANGED
+        - DEAL_WON
+        - DEAL_LOST
+        - ACTIVITY_CREATED
+        - ACTIVITY_UPDATED
+        - ACTIVITY_COMPLETED
+        - ACTIVITY_DELETED
+        - NOTE_ADDED
+        - FOLLOW_UP_CREATED
+        - FOLLOW_UP_COMPLETED
+
+    TimelineUser:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567892"
+
+        name:
+          type: string
+          example: Sales Executive
+
+        email:
+          type: string
+          format: email
+          example: executive@example.com
+
+    TimelineEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567890"
+
+        action:
+          $ref: "#/components/schemas/TimelineAction"
+
+        entityType:
+          type: string
+          enum: [LEAD, CUSTOMER, DEAL]
+          example: LEAD
+
+        entityId:
+          type: string
+          example: "675012345678901234567891"
+
+        performedBy:
+          type: string
+          example: "675012345678901234567892"
+
+        performedByUser:
+          $ref: "#/components/schemas/TimelineUser"
+
+        previousValue:
+          type: object
+          nullable: true
+          additionalProperties: true
+          example:
+            status: CONTACTED
+
+        newValue:
+          type: object
+          nullable: true
+          additionalProperties: true
+          example:
+            status: QUALIFIED
+
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-04T10:30:00.000Z"
+
+    TimelineListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Timeline fetched successfully
+
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineEntry"
+
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+
+            limit:
+              type: integer
+              example: 10
+
+            total:
+              type: integer
+              example: 25
+
+            totalPages:
+              type: integer
+              example: 3

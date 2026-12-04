@@ -1,0 +1,414 @@
+tags:
+  - name: Reports
+    description: Dashboard and sales analytics
+
+paths:
+  /reports/dashboard:
+    get:
+      tags: [Reports]
+      summary: Get dashboard statistics
+      description: >
+        Returns lead, customer, deal, revenue and activity
+        statistics within the authenticated user's permitted scope.
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - $ref: "#/components/parameters/ReportFromDate"
+        - $ref: "#/components/parameters/ReportToDate"
+
+      responses:
+        "200":
+          description: Dashboard fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardReportResponse"
+
+        "401":
+          $ref: "#/components/responses/ReportUnauthorized"
+
+        "403":
+          $ref: "#/components/responses/ReportForbidden"
+
+        "422":
+          $ref: "#/components/responses/ReportValidationError"
+
+        "500":
+          $ref: "#/components/responses/ReportServerError"
+
+  /reports/pipeline:
+    get:
+      tags: [Reports]
+      summary: Get sales pipeline statistics
+      description: >
+        Returns deal count, total deal value and expected
+        revenue for each pipeline stage.
+        All six stages are returned even when empty.
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - $ref: "#/components/parameters/ReportFromDate"
+        - $ref: "#/components/parameters/ReportToDate"
+
+      responses:
+        "200":
+          description: Sales pipeline fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineReportResponse"
+
+        "401":
+          $ref: "#/components/responses/ReportUnauthorized"
+
+        "403":
+          $ref: "#/components/responses/ReportForbidden"
+
+        "422":
+          $ref: "#/components/responses/ReportValidationError"
+
+        "500":
+          $ref: "#/components/responses/ReportServerError"
+
+  /reports/team-performance:
+    get:
+      tags: [Reports]
+      summary: Get team performance
+      description: >
+        Returns paginated performance statistics for active
+        users within the authenticated user's permitted scope.
+      security:
+        - bearerAuth: []
+
+      parameters:
+        - $ref: "#/components/parameters/ReportFromDate"
+        - $ref: "#/components/parameters/ReportToDate"
+
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+      responses:
+        "200":
+          description: Team performance fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamPerformanceReportResponse"
+
+        "401":
+          $ref: "#/components/responses/ReportUnauthorized"
+
+        "403":
+          $ref: "#/components/responses/ReportForbidden"
+
+        "422":
+          $ref: "#/components/responses/ReportValidationError"
+
+        "500":
+          $ref: "#/components/responses/ReportServerError"
+
+components:
+  parameters:
+    ReportFromDate:
+      name: fromDate
+      in: query
+      description: Record creation start date, inclusive (UTC)
+      schema:
+        type: string
+        format: date
+      example: "2026-12-01"
+
+    ReportToDate:
+      name: toDate
+      in: query
+      description: Record creation end date, inclusive (UTC)
+      schema:
+        type: string
+        format: date
+      example: "2026-12-31"
+
+  responses:
+    ReportUnauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ReportForbidden:
+      description: Insufficient report permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ReportValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationErrorResponse"
+
+    ReportServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    DashboardStatistics:
+      type: object
+      properties:
+        totalLeads:
+          type: integer
+          example: 120
+
+        newLeads:
+          type: integer
+          example: 35
+
+        qualifiedLeads:
+          type: integer
+          example: 25
+
+        convertedLeads:
+          type: integer
+          example: 40
+
+        totalCustomers:
+          type: integer
+          example: 40
+
+        totalDeals:
+          type: integer
+          example: 45
+
+        openDeals:
+          type: integer
+          example: 28
+
+        wonDeals:
+          type: integer
+          example: 12
+
+        lostDeals:
+          type: integer
+          example: 5
+
+        totalRevenue:
+          type: string
+          description: Total value of won deals
+          example: "1200000.00"
+
+        expectedRevenue:
+          type: string
+          description: Probability-weighted value of open deals
+          example: "850000.00"
+
+        conversionRate:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Percentage of leads converted
+          example: 33.33
+
+        pendingActivities:
+          type: integer
+          description: Pending activities that are not overdue
+          example: 18
+
+        overdueActivities:
+          type: integer
+          description: Pending activities whose due date has passed
+          example: 6
+
+    DashboardReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Dashboard fetched successfully
+
+        data:
+          $ref: "#/components/schemas/DashboardStatistics"
+
+    PipelineStageStatistics:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - QUALIFICATION
+            - DISCOVERY
+            - PROPOSAL
+            - NEGOTIATION
+            - WON
+            - LOST
+          example: QUALIFICATION
+
+        count:
+          type: integer
+          example: 10
+
+        totalValue:
+          type: string
+          example: "500000.00"
+
+        expectedRevenue:
+          type: string
+          description: Probability-weighted revenue, zero for closed stages
+          example: "50000.00"
+
+    PipelineStatistics:
+      type: object
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PipelineStageStatistics"
+
+        totalDeals:
+          type: integer
+          example: 45
+
+        totalValue:
+          type: string
+          example: "3500000.00"
+
+    PipelineReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Sales pipeline fetched successfully
+
+        data:
+          $ref: "#/components/schemas/PipelineStatistics"
+
+    TeamMemberStatistics:
+      type: object
+      properties:
+        userId:
+          type: string
+          example: "675012345678901234567890"
+
+        name:
+          type: string
+          example: Sales Executive
+
+        email:
+          type: string
+          format: email
+          example: executive@example.com
+
+        totalLeads:
+          type: integer
+          example: 40
+
+        qualifiedLeads:
+          type: integer
+          example: 10
+
+        convertedLeads:
+          type: integer
+          example: 15
+
+        totalCustomers:
+          type: integer
+          example: 15
+
+        totalDeals:
+          type: integer
+          example: 20
+
+        openDeals:
+          type: integer
+          example: 10
+
+        wonDeals:
+          type: integer
+          example: 8
+
+        lostDeals:
+          type: integer
+          example: 2
+
+        totalRevenue:
+          type: string
+          example: "400000.00"
+
+        expectedRevenue:
+          type: string
+          example: "250000.00"
+
+        conversionRate:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 37.5
+
+        pendingActivities:
+          type: integer
+          example: 5
+
+        overdueActivities:
+          type: integer
+          example: 2
+
+    TeamPerformanceReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: Team performance fetched successfully
+
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMemberStatistics"
+
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+
+            limit:
+              type: integer
+              example: 10
+
+            total:
+              type: integer
+              example: 20
+
+            totalPages:
+              type: integer
+              example: 2

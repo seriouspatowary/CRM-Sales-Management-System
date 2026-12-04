@@ -32,11 +32,13 @@ const activitySchema = new Schema<IActivity>(
       type: String,
       required: true,
       trim: true,
+      maxlength: 150,
     },
 
     description: {
       type: String,
       trim: true,
+      maxlength: 2000,
       default: "",
     },
 
@@ -57,15 +59,19 @@ const activitySchema = new Schema<IActivity>(
       required: true,
     },
 
-    dueDate: {
+   dueDate: {
       type: Date,
       default: null,
+      required: function (this: IActivity) {
+        return this.type !== ActivityType.NOTE;
+      },
     },
 
-    status: {
+   status: {
       type: String,
       enum: Object.values(ActivityStatus),
       default: ActivityStatus.PENDING,
+      required: true,
     },
 
     createdBy: {

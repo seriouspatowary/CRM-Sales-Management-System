@@ -1,0 +1,730 @@
+tags:
+  - name: Deals
+    description: Sales deal management and pipeline operations
+
+paths:
+  /deals:
+    post:
+      tags:
+        - Deals
+      summary: Create a deal
+      description: |
+        Creates a deal for an existing active customer.
+
+        - Requires deals:create permission.
+        - Admin can create deals for any eligible executive.
+        - Sales Manager can create deals for team executives.
+        - Sales Executive can create deals for themselves.
+        - Initial stage is QUALIFICATION.
+        - Expected revenue is calculated by the backend.
+        - Original lead reference is derived from the customer.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDealRequest"
+      responses:
+        "201":
+          description: Deal created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealSuccessResponse"
+        "400":
+          $ref: "#/components/responses/DealBadRequest"
+        "401":
+          $ref: "#/components/responses/DealUnauthorized"
+        "403":
+          $ref: "#/components/responses/DealForbidden"
+        "404":
+          $ref: "#/components/responses/DealNotFound"
+        "422":
+          $ref: "#/components/responses/DealValidationError"
+        "500":
+          $ref: "#/components/responses/DealInternalError"
+
+    get:
+      tags:
+        - Deals
+      summary: Get all accessible deals
+      description: |
+        Returns deals based on the authenticated user's resource scope.
+
+        Supports searching, filtering, sorting and pagination.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+
+        - name: search
+          in: query
+          description: Search by deal name or description
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+
+        - name: stage
+          in: query
+          schema:
+            $ref: "#/components/schemas/DealStage"
+
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/DealStatus"
+
+        - name: assignedTo
+          in: query
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+
+        - name: customerId
+          in: query
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+
+        - name: leadId
+          in: query
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+
+        - name: minValue
+          in: query
+          description: Minimum positive deal value
+          schema:
+            type: string
+            example: "10000.00"
+
+        - name: maxValue
+          in: query
+          description: Maximum positive deal value
+          schema:
+            type: string
+            example: "500000.00"
+
+        - name: fromDate
+          in: query
+          description: Created date range start
+          schema:
+            type: string
+            format: date
+
+        - name: toDate
+          in: query
+          description: Created date range end, inclusive
+          schema:
+            type: string
+            format: date
+
+        - name: closingFromDate
+          in: query
+          description: Expected closing date range start
+          schema:
+            type: string
+            format: date
+
+        - name: closingToDate
+          in: query
+          description: Expected closing date range end, inclusive
+          schema:
+            type: string
+            format: date
+
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - name
+              - value
+              - probability
+              - expectedClosingDate
+              - createdAt
+              - updatedAt
+            default: createdAt
+
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+
+      responses:
+        "200":
+          description: Deals fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealListResponse"
+        "401":
+          $ref: "#/components/responses/DealUnauthorized"
+        "403":
+          $ref: "#/components/responses/DealForbidden"
+        "422":
+          $ref: "#/components/responses/DealValidationError"
+        "500":
+          $ref: "#/components/responses/DealInternalError"
+
+  /deals/{id}:
+    get:
+      tags:
+        - Deals
+      summary: Get deal by ID
+      description: |
+        Returns deal details along with associated customer and
+        original lead information where the user has permission
+        to access those resources.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DealId"
+      responses:
+        "200":
+          description: Deal fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealDetailsSuccessResponse"
+        "401":
+          $ref: "#/components/responses/DealUnauthorized"
+        "403":
+          $ref: "#/components/responses/DealForbidden"
+        "404":
+          $ref: "#/components/responses/DealNotFound"
+        "422":
+          $ref: "#/components/responses/DealValidationError"
+        "500":
+          $ref: "#/components/responses/DealInternalError"
+
+    patch:
+      tags:
+        - Deals
+      summary: Update deal information
+      description: |
+        Updates an existing open deal.
+
+        - Requires deals:update permission.
+        - Closed WON or LOST deals cannot be modified.
+        - Deal value must be greater than zero.
+        - Probability must be between 0 and 100.
+        - Expected closing date cannot be rescheduled to a past date.
+        - Expected revenue is recalculated automatically.
+        - Stage and assignee must be updated through separate endpoints.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DealId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDealRequest"
+      responses:
+        "200":
+          description: Deal updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealSuccessResponse"
+        "401":
+          $ref: "#/components/responses/DealUnauthorized"
+        "403":
+          $ref: "#/components/responses/DealForbidden"
+        "404":
+          $ref: "#/components/responses/DealNotFound"
+        "409":
+          $ref: "#/components/responses/DealConflict"
+        "422":
+          $ref: "#/components/responses/DealValidationError"
+        "500":
+          $ref: "#/components/responses/DealInternalError"
+
+  /deals/{id}/stage:
+    patch:
+      tags:
+        - Deals
+      summary: Change deal stage
+      description: |
+        Changes the current stage of an accessible deal.
+
+        Business rules:
+
+        - QUALIFICATION can move to DISCOVERY or LOST.
+        - DISCOVERY can move to QUALIFICATION, PROPOSAL or LOST.
+        - PROPOSAL can move to DISCOVERY, NEGOTIATION or LOST.
+        - NEGOTIATION can move to PROPOSAL, WON or LOST.
+        - WON and LOST deals cannot be reopened.
+        - WON requires valid deal information.
+        - WON automatically sets probability to 100.
+        - LOST requires a reason and sets probability to 0.
+        - Closure timestamp is generated by the backend.
+        - Stage changes are recorded in the timeline.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DealId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDealStageRequest"
+            examples:
+              discovery:
+                summary: Move to discovery
+                value:
+                  stage: DISCOVERY
+              won:
+                summary: Mark negotiation deal as won
+                value:
+                  stage: WON
+              lost:
+                summary: Mark deal as lost
+                value:
+                  stage: LOST
+                  lostReason: Customer selected another vendor
+      responses:
+        "200":
+          description: Deal stage updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealSuccessResponse"
+        "400":
+          $ref: "#/components/responses/DealBadRequest"
+        "401":
+          $ref: "#/components/responses/DealUnauthorized"
+        "403":
+          $ref: "#/components/responses/DealForbidden"
+        "404":
+          $ref: "#/components/responses/DealNotFound"
+        "409":
+          $ref: "#/components/responses/DealConflict"
+        "422":
+          $ref: "#/components/responses/DealValidationError"
+        "500":
+          $ref: "#/components/responses/DealInternalError"
+
+  /deals/{id}/assign:
+    patch:
+      tags:
+        - Deals
+      summary: Assign or reassign a deal
+      description: |
+        Reassigns an open deal to an active Sales Executive.
+
+        - Requires deals:assign permission.
+        - Admin can assign to any eligible executive.
+        - Sales Manager can assign within their reporting hierarchy.
+        - Sales Executive cannot reassign deals under default RBAC.
+        - Closed deals cannot be reassigned.
+        - Associated customer and lead ownership remain unchanged.
+        - Reassignment is recorded in the timeline.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DealId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignDealRequest"
+      responses:
+        "200":
+          description: Deal assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealSuccessResponse"
+        "400":
+          $ref: "#/components/responses/DealBadRequest"
+        "401":
+          $ref: "#/components/responses/DealUnauthorized"
+        "403":
+          $ref: "#/components/responses/DealForbidden"
+        "404":
+          $ref: "#/components/responses/DealNotFound"
+        "409":
+          $ref: "#/components/responses/DealConflict"
+        "422":
+          $ref: "#/components/responses/DealValidationError"
+        "500":
+          $ref: "#/components/responses/DealInternalError"
+
+components:
+  parameters:
+    DealId:
+      name: id
+      in: path
+      required: true
+      description: Deal MongoDB ObjectId
+      schema:
+        type: string
+        pattern: "^[a-fA-F0-9]{24}$"
+        example: "675012345678901234567893"
+
+  schemas:
+    DealStage:
+      type: string
+      enum:
+        - QUALIFICATION
+        - DISCOVERY
+        - PROPOSAL
+        - NEGOTIATION
+        - WON
+        - LOST
+
+    DealStatus:
+      type: string
+      enum:
+        - OPEN
+        - WON
+        - LOST
+
+    DealUser:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567890"
+        name:
+          type: string
+          example: Sales Executive
+        email:
+          type: string
+          format: email
+          example: executive@example.com
+
+    DealCustomer:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          example: Rahul Sharma
+        email:
+          type: string
+          format: email
+        company:
+          type: string
+          example: ABC Technologies
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - INACTIVE
+
+    DealLead:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: "#/components/schemas/LeadStatus"
+
+    DealMonetaryValue:
+      type: string
+      pattern: '^\d{1,15}(\.\d{1,2})?$'
+      description: |
+        Positive decimal monetary amount represented as a string.
+        Supports up to 15 integer digits and 2 decimal places.
+      example: "150000.00"
+
+    CreateDealRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - customerId
+        - value
+        - expectedClosingDate
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+          example: Enterprise CRM Subscription
+        customerId:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+          example: "675012345678901234567892"
+        assignedTo:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+          description: |
+            Required for Admin and Sales Manager.
+            Automatically assigned to self for Sales Executive.
+          example: "675012345678901234567890"
+        value:
+          $ref: "#/components/schemas/DealMonetaryValue"
+        probability:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 10
+          example: 30
+        expectedClosingDate:
+          type: string
+          format: date
+          description: Today or a future date in UTC
+          example: "2027-01-31"
+        description:
+          type: string
+          maxLength: 2000
+          example: Enterprise software subscription for one year
+
+    UpdateDealRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+          example: Updated CRM Subscription
+        value:
+          $ref: "#/components/schemas/DealMonetaryValue"
+        probability:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 50
+        expectedClosingDate:
+          type: string
+          format: date
+          example: "2027-02-28"
+        description:
+          type: string
+          maxLength: 2000
+          example: Updated enterprise subscription proposal
+
+    UpdateDealStageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - stage
+      properties:
+        stage:
+          $ref: "#/components/schemas/DealStage"
+        lostReason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required only when stage is LOST
+
+    AssignDealRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - assignedTo
+      properties:
+        assignedTo:
+          type: string
+          pattern: "^[a-fA-F0-9]{24}$"
+          example: "675012345678901234567890"
+
+    DealResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "675012345678901234567893"
+        name:
+          type: string
+          example: Enterprise CRM Subscription
+        customerId:
+          type: string
+        leadId:
+          type: string
+          nullable: true
+        assignedTo:
+          type: string
+        assignedUser:
+          $ref: "#/components/schemas/DealUser"
+        value:
+          type: string
+          example: "150000.00"
+        probability:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 30
+        expectedRevenue:
+          type: string
+          readOnly: true
+          description: Deal value multiplied by probability divided by 100
+          example: "45000.00"
+        expectedClosingDate:
+          type: string
+          format: date-time
+          example: "2027-01-31T00:00:00.000Z"
+        stage:
+          $ref: "#/components/schemas/DealStage"
+        status:
+          $ref: "#/components/schemas/DealStatus"
+        description:
+          type: string
+        lostReason:
+          type: string
+          nullable: true
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdBy:
+          type: string
+        createdByUser:
+          $ref: "#/components/schemas/DealUser"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DealDetailsResponse:
+      allOf:
+        - $ref: "#/components/schemas/DealResponse"
+        - type: object
+          properties:
+            customer:
+              $ref: "#/components/schemas/DealCustomer"
+            originalLead:
+              $ref: "#/components/schemas/DealLead"
+
+    DealSuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Deal operation completed successfully
+        data:
+          $ref: "#/components/schemas/DealResponse"
+
+    DealDetailsSuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Deal fetched successfully
+        data:
+          $ref: "#/components/schemas/DealDetailsResponse"
+
+    DealListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Deals fetched successfully
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DealResponse"
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 25
+            totalPages:
+              type: integer
+              example: 3
+
+  responses:
+    DealBadRequest:
+      description: Invalid customer, assignee or deal information
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    DealUnauthorized:
+      description: Authentication required or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    DealForbidden:
+      description: Insufficient permissions or assignment outside allowed scope
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    DealNotFound:
+      description: Resource not found or inaccessible
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    DealConflict:
+      description: Invalid stage transition or closed deal modification
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            message: Closed deals cannot be modified
+
+    DealValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationErrorResponse"
+
+    DealInternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

@@ -18,6 +18,9 @@ import {
 import { authenticate } from "../middlewares/authenticate.middleware.js";
 import { authorizePermissions } from "../middlewares/authorize.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
+import {
+  convertLeadSchema,
+} from "../validators/lead-conversion.validator.js";
 
 
 const router = Router();
@@ -88,6 +91,18 @@ router.delete(
   validate({ params: idParamsSchema }),
   leadController.deleteLead
 );
+
+router.post(
+  "/:id/convert",
+  authorizePermissions(PermissionName.LEADS_CONVERT),
+  validate({
+    params: idParamsSchema,
+    body: convertLeadSchema,
+  }),
+  leadController.convertLead
+);
+
+
 
 
 export default router;

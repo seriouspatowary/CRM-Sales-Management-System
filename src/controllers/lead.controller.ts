@@ -12,6 +12,11 @@ import type {
   UpdateLeadStatusInput,
   AssignLeadInput,
 } from "../validators/lead.validator.js";
+import * as leadConversionService from "../services/lead-conversion.service.js";
+
+import type {
+  ConvertLeadInput,
+} from "../validators/lead-conversion.validator.js";
 
 
 export async function createLead(
@@ -159,4 +164,32 @@ export async function deleteLead(
   await leadService.deleteLead(id, req.auth);
 
   sendResponse(res, 200, "Lead deleted successfully");
+}
+
+
+export async function convertLead(
+  req: Request,
+  res: Response
+): Promise<void> {
+
+  if (!req.auth) {
+    throw new AppError("Authentication required", 401);
+  }
+
+  const { id } = res.locals.validated.params;
+
+  const input = res.locals.validated.body as ConvertLeadInput;
+
+  const result = await leadConversionService.convertLead(
+    id,
+    input,
+    req.auth
+  );
+
+  sendResponse(
+    res,
+    201,
+    "Lead converted successfully",
+    result
+  );
 }

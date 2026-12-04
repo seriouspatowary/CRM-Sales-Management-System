@@ -27,6 +27,8 @@ export const ROLE_PERMISSIONS: Record<
     PermissionName.LEADS_ASSIGN,
 
     PermissionName.CUSTOMERS_READ,
+    PermissionName.CUSTOMERS_CREATE,
+    PermissionName.CUSTOMERS_UPDATE,
 
     PermissionName.DEALS_CREATE,
     PermissionName.DEALS_READ,

@@ -7,12 +7,16 @@ import swaggerUi from "swagger-ui-express";
 import { env } from "./config/env.js";
 import { swaggerSpec } from "./config/swagger.js";
 import { AppError } from "./utils/app-error.js";
-import routes from "./routes/index.js";
 import { notFoundHandler } from "./middlewares/not-found.middleware.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import authRoutes from "./routes/auth.routes.js";
-import userRoutes from "./routes/user.route.js";
-import leadRoutes from "./routes/lead.route.js";
+import userRoutes from "./routes/user.routes.js";
+import leadRoutes from "./routes/lead.routes.js";
+import customerRoutes from "./routes/customer.routes.js";
+import dealRoutes from "./routes/deal.routes.js";
+import activityRoutes from "./routes/activity.routes.js"; 
+import timelineRoutes from "./routes/timeline.routes.js";
+import reportRoutes from "./routes/report.routes.js";
 
 const app = express();
 
@@ -33,10 +37,17 @@ app.use(
   swaggerUi.serve,
   swaggerUi.setup(swaggerSpec)
 );
-
+app.get("/",(req,res)=>{
+  res.send("Welcome to CRM API");
+})
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/leads", leadRoutes);
+app.use("/api/customers", customerRoutes);
+app.use("/api/deals", dealRoutes);
+app.use("/api/activities", activityRoutes);
+app.use("/api/timeline", timelineRoutes);
+app.use("/api/reports", reportRoutes);
 
 app.use((req, res, next) => {
   next(new AppError("Route not found",404));
