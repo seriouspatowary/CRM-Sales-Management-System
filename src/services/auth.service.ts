@@ -296,6 +296,7 @@ export async function getMe(
   if (roles.length === 0) {
     throw new AppError("No role assigned to this user", 403);
   }
+  ////gg
 
   return {
     id: user._id.toString(),
